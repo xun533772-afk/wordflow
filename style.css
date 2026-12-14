@@ -339,3 +339,4 @@ body,.app { background:var(--wm-bg);color:var(--wm-ink); }
 .voice-switch button[aria-pressed="true"] { background:var(--wm-accent); color:#fff; }
 @media (max-width:560px) { .topbar { padding-left:16px; padding-right:16px; } .top-actions { gap:4px; } .voice-switch button { padding:0 7px; } }
 .voice-status { color:var(--wm-muted); font-size:12px; line-height:1.5; margin:4px 0; } .voice-status:empty { display:none; }
+.retry-phonetic { min-height:44px; padding:4px 12px; border:0; background:transparent; color:var(--wm-accent); text-decoration:underline; font-size:13px; } .retry-phonetic[hidden] { display:none; }
