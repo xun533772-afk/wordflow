@@ -332,3 +332,10 @@ body,.app { background:var(--wm-bg);color:var(--wm-ink); }
 .keyboard-enter { background:var(--wm-accent); color:#fff; border-color:var(--wm-accent); }
 .keyboard-backspace { color:var(--wm-accent); }
 @media (max-width:360px) { .keyboard-letters { gap:4px; } .keyboard-key { min-height:38px; font-size:14px; } }
+
+.word-ipa { min-height:22px; margin:6px 0 0; color:var(--wm-accent); font:18px/1.4 Georgia,serif; letter-spacing:.3px; }
+.voice-switch { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--wm-border); border-radius:999px; background:var(--wm-bg); }
+.voice-switch button { min-height:36px; padding:0 9px; border:0; border-radius:999px; background:transparent; color:var(--wm-muted); font-size:12px; }
+.voice-switch button[aria-pressed="true"] { background:var(--wm-accent); color:#fff; }
+@media (max-width:560px) { .topbar { padding-left:16px; padding-right:16px; } .top-actions { gap:4px; } .voice-switch button { padding:0 7px; } }
+.voice-status { color:var(--wm-muted); font-size:12px; line-height:1.5; margin:4px 0; } .voice-status:empty { display:none; }

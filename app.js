@@ -35,9 +35,16 @@ if (progress.date !== today()) progress = {date:today(), spelling:false, speakin
 function updateProgress(){const count = ['spelling','speaking','notes'].filter(k => progress[k]).length; $('progressCount').textContent=count; $('progressRing').style.background=`conic-gradient(#d7e8c6 ${count*120}deg,#ffffff36 0deg)`; $('progressText').textContent=count===0?'完成一个练习，开启今天的学习吧':count===3?'太棒了，今天的三项练习都完成啦！':`已经完成 ${count} 项练习，继续保持好节奏`;}
 function complete(type){if (type !== 'spelling' && typeof recordActivity === 'function') recordActivity(); if(progress.date!==today()) progress={date:today(),spelling:false,speaking:false,notes:false}; progress[type]=true; write('wordmoments-progress',progress); updateProgress()}
 let enteredSpelling = false;
-function openView(name){if (typeof updateExperience === 'function') updateExperience(); updateStudyStats(); const prior = document.querySelector('.view.active')?.id; if (name === 'spelling' && prior !== 'spellingView') { if (enteredSpelling) startLearningRound(); enteredSpelling = true; } if (name === 'review' && prior !== 'reviewView') startReview(); if(recognition){recognition.abort();recognition=null;$('recordButton').classList.remove('recording');$('recordStatus').textContent='点击开始跟读'} document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`${name}View`));document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.open===name)); if (name === 'spelling') { $('spellingInput').focus(); autoSpeakWord(); } window.scrollTo(0,0)}
+function openView(name){if (typeof updateExperience === 'function') updateExperience(); updateStudyStats(); const prior = document.querySelector('.view.active')?.id; if (name === 'spelling' && prior !== 'spellingView') { if (enteredSpelling) startLearningRound(); enteredSpelling = true; } if (name === 'review' && prior !== 'reviewView') startReview(); if(recognition){recognition.abort();recognition=null;$('recordButton').classList.remove('recording');$('recordStatus').textContent='点击开始跟读'} document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`${name}View`));document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.open===name)); if (name === 'spelling') { if (!window.matchMedia('(pointer: coarse)').matches) $('spellingInput').focus(); autoSpeakWord(); } window.scrollTo(0,0)}
 document.querySelectorAll('[data-open]').forEach(el=>el.addEventListener('click',()=>openView(el.dataset.open)));
-function speak(text){if(!('speechSynthesis' in window)){alert('当前浏览器不支持语音播放。');return} speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='en-US';utterance.rate=.85;speechSynthesis.speak(utterance)}
+let pronunciationAccent = read('wordmoments-accent', 'en-US');
+if (!['en-US','en-GB'].includes(pronunciationAccent)) pronunciationAccent = 'en-US';
+function updateAccentControls(){ document.querySelectorAll('[data-accent]').forEach(button => { const selected = button.dataset.accent === pronunciationAccent; button.setAttribute('aria-pressed', String(selected)); }); }
+function selectVoice(){ const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : []; return voices.find(voice => voice.lang?.replace('_','-').toLowerCase() === pronunciationAccent.toLowerCase()); }
+function speak(text){if(!('speechSynthesis' in window)){alert('当前浏览器不支持语音播放。');return} const voice=selectVoice(); if(!voice){ const label=pronunciationAccent==='en-GB'?'英式':'美式'; const status=$('voiceStatus'); status.textContent=`当前设备未提供${label}语音，请在系统中安装后重试。`; return; } $('voiceStatus').textContent=''; speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=pronunciationAccent;utterance.voice=voice;utterance.rate=.85;speechSynthesis.speak(utterance)}
+document.querySelectorAll('[data-accent]').forEach(button => button.addEventListener('click', () => { pronunciationAccent = button.dataset.accent; write('wordmoments-accent', pronunciationAccent); updateAccentControls(); $('voiceStatus').textContent=''; if (typeof renderWordPhonetic === 'function' && typeof pool !== 'undefined') renderWordPhonetic(roundFinished ? '' : pool[wordIndex]?.[0] || '', pronunciationAccent); }));
+if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => {});
+updateAccentControls();
 let level = read('wordmoments-level', 'workplace');
 if (!VOCABULARY[level]) level = 'workplace';
 let wrongWords = read('wordmoments-wrong', {}), reviewMode = false, pool = [], checkedCorrect = false;
@@ -57,13 +64,18 @@ function renderWord() {
   $('wordIndex').textContent = pool.length ? `本轮 ${roundFinished ? pool.length : wordIndex + 1} / ${pool.length}` : '0 / 0';
   $('wordMeaning').textContent = word ? word[1] : (roundFinished ? '本轮学习完成！' : '暂无待练单词');
   $('wordHint').textContent = word ? (word[3] || '根据中文释义拼写英文') : (roundFinished ? '开始新一轮，继续学习吧' : '切换词库或返回全部单词');
+  if (typeof renderWordPhonetic === 'function') renderWordPhonetic(word?.[0] || '', pronunciationAccent);
   $('letterCount').textContent = word ? `共 ${Array.from(word[0]).filter(c => /[a-z]/i.test(c)).length} 个字母` : '';
   $('wordExample').textContent = '';
   checkedCorrect = false; $('spellingInput').value = ''; $('spellingFeedback').textContent = ''; $('spellingFeedback').classList.remove('error');
   if (typeof refreshFavorite === 'function') refreshFavorite(word);
-  $('checkWord').disabled = $('wordSound').disabled = !word; $('spellingInput').disabled = !word; $('letterKeyboard').hidden = !word; $('nextWord').disabled = !word && !roundFinished; $('nextWord').textContent = roundFinished ? '开始新一轮 ↗' : '换一个单词 ↗';
+  $('wordSound').disabled = !word; $('spellingInput').disabled = !word; $('letterKeyboard').hidden = !word; $('nextWord').disabled = !word && !roundFinished; $('nextWord').textContent = roundFinished ? '开始新一轮 ↗' : '换一个单词 ↗';
   if (word && document.querySelector('.view.active')?.id === 'spellingView') autoSpeakWord();
 }
+// Touch devices keep the system keyboard closed; desktops retain physical typing.
+const touchKeyboardOnly = window.matchMedia('(pointer: coarse)').matches;
+$('spellingInput').readOnly = touchKeyboardOnly;
+if (!touchKeyboardOnly) $('spellingInput').removeAttribute('inputmode');
 const keyboardLetters = 'abcdefghijklmnopqrstuvwxyz'.split('');
 function renderLetterKeyboard() {
   const wrap = $('letterKeyboard'), letters = wrap.querySelector('.keyboard-letters');
@@ -77,7 +89,6 @@ function renderLetterKeyboard() {
     else if (key === 'Enter') handleSpellingEnter();
     else input.value=(input.value+key).slice(0,80);
     if (key !== 'Enter') { checkedCorrect=false; input.dispatchEvent(new Event('input',{bubbles:true})); }
-    input.focus();
   }));
 }
 function speakCurrentWord() { const word=pool[wordIndex]; if (word && !roundFinished) speak(word[0]); }
@@ -85,7 +96,7 @@ function autoSpeakWord() { if (document.querySelector('.view.active')?.id !== 's
 function handleSpellingEnter() {
   const input=$('spellingInput');
   if (checkedCorrect && pool[wordIndex] && input.value.trim().toLowerCase() === pool[wordIndex][0]) $('nextWord').click();
-  else $('checkWord').click();
+  else checkSpelling();
 }
 renderLetterKeyboard();
 $('wordSound').addEventListener('mousedown', e => { e.preventDefault(); });
@@ -94,7 +105,7 @@ $('wordSound').onclick = () => { speakCurrentWord(); };
 $('levelSelect').onchange = () => { level = $('levelSelect').value; write('wordmoments-level', level); reviewMode = false; favoritesMode = false; $('sceneSelect').value = 'all'; updatePool(); };
 $('sceneSelect').onchange = updatePool;
 $('reviewToggle').onclick = () => { reviewMode = !reviewMode; favoritesMode = false; updatePool(); };
-$('checkWord').onclick = () => {
+function checkSpelling() {
   const word = pool[wordIndex]; if (!word) return;
   const value = $('spellingInput').value.trim().toLowerCase();
   checkedCorrect = false;
@@ -145,7 +156,7 @@ $('phraseCategory').onchange = () => { stopRecognition(); updatePhrasePool(); };
 $('phraseSound').onclick = () => { if (phrasePool[phraseIndex]) speak(phrasePool[phraseIndex].text); };
 $('nextPhrase').onclick = () => { stopRecognition(); phraseIndex = (phraseIndex + 1) % phrasePool.length; renderPhrase(); };
 $('previousPhrase').onclick = () => { stopRecognition(); phraseIndex = (phraseIndex - 1 + phrasePool.length) % phrasePool.length; renderPhrase(); };
-$('recordButton').onclick=()=>{if(recognition){recognition.stop();return}const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognition){$('recordStatus').textContent='当前浏览器不支持语音识别，可先听示范并跟读。';return}recognition=new SpeechRecognition();recognition.lang='en-US';recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onstart=()=>{$('recordButton').classList.add('recording');$('recordStatus').textContent='正在聆听，读完后稍等片刻…';$('recognitionResult').textContent=''};recognition.onresult=e=>{const result=e.results[0][0].transcript;$('recognitionResult').textContent=`听到你说：${result}`;$('recordStatus').textContent='完成一次跟读，继续加油！';complete('speaking')};recognition.onerror=e=>{$('recordStatus').textContent=e.error==='not-allowed'?'请允许浏览器使用麦克风后重试。':'没有听清，请再试一次。'};recognition.onend=()=>{$('recordButton').classList.remove('recording');if($('recordStatus').textContent.includes('正在聆听'))$('recordStatus').textContent='点击开始跟读';recognition=null};try{recognition.start()}catch{$('recordStatus').textContent='无法启动语音识别，请稍后重试。';recognition=null}};
+$('recordButton').onclick=()=>{if(recognition){recognition.stop();return}const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SpeechRecognition){$('recordStatus').textContent='当前浏览器不支持语音识别，可先听示范并跟读。';return}recognition=new SpeechRecognition();recognition.lang=pronunciationAccent;recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onstart=()=>{$('recordButton').classList.add('recording');$('recordStatus').textContent='正在聆听，读完后稍等片刻…';$('recognitionResult').textContent=''};recognition.onresult=e=>{const result=e.results[0][0].transcript;$('recognitionResult').textContent=`听到你说：${result}`;$('recordStatus').textContent='完成一次跟读，继续加油！';complete('speaking')};recognition.onerror=e=>{$('recordStatus').textContent=e.error==='not-allowed'?'请允许浏览器使用麦克风后重试。':'没有听清，请再试一次。'};recognition.onend=()=>{$('recordButton').classList.remove('recording');if($('recordStatus').textContent.includes('正在聆听'))$('recordStatus').textContent='点击开始跟读';recognition=null};try{recognition.start()}catch{$('recordStatus').textContent='无法启动语音识别，请稍后重试。';recognition=null}};
 function renderNotes(){const list=$('notesList');list.replaceChildren();$('noteCount').textContent=`${notes.length} 篇`;if(!notes.length){const empty=document.createElement('div');empty.className='empty-notes';empty.innerHTML='<span>✎</span>还没有随记，写下你的第一句话吧。';list.append(empty);return}notes.forEach(note=>{const item=document.createElement('article');item.className='note-item';const date=document.createElement('time');date.textContent=note.date;const content=document.createElement('p');content.textContent=note.text;const del=document.createElement('button');del.className='delete-note';del.textContent='删除';del.onclick=()=>{if(confirm('确定删除这篇随记吗？')){const next=notes.filter(n=>n.id!==note.id);if(write('wordmoments-notes',next)){notes=next;renderNotes()}}};item.append(date,content,del);list.append(item)})}
 $('noteInput').addEventListener('input',()=>{$('charCount').textContent=`${$('noteInput').value.length} / 2000`});$('saveNote').onclick=()=>{const text=$('noteInput').value.trim();if(!text){$('noteInput').focus();return}const next=[{id:Date.now().toString()+Math.random().toString(36).slice(2),text,date:new Date().toLocaleString('zh-CN',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})},...notes];if(write('wordmoments-notes',next)){notes=next;$('noteInput').value='';$('charCount').textContent='0 / 2000';renderNotes();complete('notes')}};
 $('resetBtn').onclick=()=>{if(confirm('确定重置今天的学习进度吗？随记不会删除。')){progress={date:today(),spelling:false,speaking:false,notes:false};write('wordmoments-progress',progress);updateProgress()}};
@@ -241,3 +252,10 @@ const date=new Date();$('dateMonth').textContent=date.toLocaleString('en-US',{mo
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('离线缓存注册失败', err))); }
 if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone || read('wordmoments-hide-install', false)) $('installCard').hidden = true;
 $('dismissInstall').onclick = () => { $('installCard').hidden = true; write('wordmoments-hide-install', true); };
+
+
+
+
+
+
+
