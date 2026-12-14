@@ -352,3 +352,9 @@ body,.app { background:var(--wm-bg);color:var(--wm-ink); }
 .account-button{white-space:nowrap;min-width:44px}
 @media(max-width:460px){.topbar .brand small{display:none}.topbar .brand{gap:5px}.topbar .top-actions{gap:2px}.topbar .voice-switch button{min-height:44px;min-width:44px;padding:0 4px}.topbar .account-button{padding:0 5px}}
 @media(max-width:395px){.topbar .brand-icon{display:none}.topbar .brand strong{font-size:18px;white-space:nowrap}.topbar{padding-inline:8px}}
+
+#settingsDialog {max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
+.wm-update{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--wm-border);font-size:14px}
+#updateStatus{margin:4px 0 0;overflow-wrap:anywhere}
+#checkUpdate{min-height:44px;flex-shrink:0;border:0;border-radius:12px;background:var(--wm-accent-soft);color:var(--wm-ink);padding:8px 14px;font-weight:700}
+#checkUpdate:disabled{opacity:.65}

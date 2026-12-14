@@ -249,7 +249,7 @@ function initializeStudy() {
 
 const date=new Date();$('dateMonth').textContent=date.toLocaleString('en-US',{month:'short'}).toUpperCase();$('dateDay').textContent=String(date.getDate()).padStart(2,'0');$('dateWeek').textContent=date.toLocaleString('zh-CN',{weekday:'long'});$('noteDate').textContent=date.toLocaleDateString('zh-CN');initializeStudy(); updatePhraseCategories();updatePhrasePool();renderNotes();updateProgress();
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('离线缓存注册失败', err))); }
+// Registration and safe activation are handled by updates.js.
 if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone || read('wordmoments-hide-install', false)) $('installCard').hidden = true;
 $('dismissInstall').onclick = () => { $('installCard').hidden = true; write('wordmoments-hide-install', true); };
 
