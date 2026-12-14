@@ -340,3 +340,15 @@ body,.app { background:var(--wm-bg);color:var(--wm-ink); }
 @media (max-width:560px) { .topbar { padding-left:16px; padding-right:16px; } .top-actions { gap:4px; } .voice-switch button { padding:0 7px; } }
 .voice-status { color:var(--wm-muted); font-size:12px; line-height:1.5; margin:4px 0; } .voice-status:empty { display:none; }
 .retry-phonetic { min-height:44px; padding:4px 12px; border:0; background:transparent; color:var(--wm-accent); text-decoration:underline; font-size:13px; } .retry-phonetic[hidden] { display:none; }
+.account-button {min-height:44px;padding:0 9px;border:0;border-radius:999px;background:var(--wm-accent-soft);color:var(--wm-ink);font-size:12px;}
+#accountDialog {width:min(440px,calc(100% - 32px));border:1px solid var(--wm-border);border-radius:20px;background:var(--wm-surface);color:var(--wm-ink);padding:22px;box-shadow:0 20px 70px #18241c55;}
+#accountDialog::backdrop{background:#17241988} #accountDialog label {display:block;font-size:13px;font-weight:700;margin:14px 0 7px} #accountDialog input {width:100%;background:var(--wm-bg);color:var(--wm-ink);border-color:var(--wm-border)}
+.account-actions,.account-goal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px} .account-goal {grid-template-columns:1fr auto} .account-actions button,.account-goal button,#updatePassword {min-height:44px;border:1px solid var(--wm-border);border-radius:10px;background:var(--wm-accent-soft);color:var(--wm-ink);padding:8px 14px;font-weight:700} .account-link {min-height:44px;background:none;border:0;color:var(--wm-accent);padding:5px 0} .account-link.danger {color:#af6657} #cloudConflict {margin:16px 0;padding:12px;border-radius:12px;background:var(--wm-accent-soft);font-size:13px;line-height:1.6} #accountDialog [hidden]{display:none!important} @media(max-width:360px){.topbar {padding-left:8px;padding-right:8px}.top-actions{gap:1px}.voice-switch button{padding:0 5px}.account-button{padding:0 5px}}
+#accountDialog{max-height:88vh;max-height:88dvh;overflow:auto;margin:auto;overscroll-behavior:contain}
+#accountDialog input{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--wm-border);border-radius:12px;padding:10px 12px;min-width:0}
+#accountIdentity,#accountMessage{overflow-wrap:anywhere} #accountMessage:empty{display:none}
+#accountDialog button:disabled{cursor:not-allowed;opacity:.55}
+#accountLogin, #saveDailyGoal, #updatePassword{color:white;background:var(--wm-accent)}
+.account-button{white-space:nowrap;min-width:44px}
+@media(max-width:460px){.topbar .brand small{display:none}.topbar .brand{gap:5px}.topbar .top-actions{gap:2px}.topbar .voice-switch button{min-height:44px;min-width:44px;padding:0 4px}.topbar .account-button{padding:0 5px}}
+@media(max-width:395px){.topbar .brand-icon{display:none}.topbar .brand strong{font-size:18px;white-space:nowrap}.topbar{padding-inline:8px}}
