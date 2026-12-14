@@ -316,3 +316,19 @@ body,.app { background:var(--wm-bg);color:var(--wm-ink); }
 .song-list-delete { min-width:48px; color:var(--wm-muted); }
 @media (min-width:960px) { .song-layout { grid-template-columns:minmax(0,1.3fr) minmax(230px,.7fr); align-items:start; } }
 @media (max-width:699px) { .bottom-nav { padding-left:6px; padding-right:6px; } .nav-item { min-width:44px; } }
+.built-in-library { margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--wm-border); }
+.built-in-library h2 { font-size:17px; margin:0 0 5px; }
+#builtInSongList { display:grid; gap:6px; }
+.built-in-song { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--wm-border); border-radius:10px; background:var(--wm-accent-soft); color:var(--wm-ink); text-align:left; overflow-wrap:anywhere; line-height:1.45; }
+
+
+/* Persistent spelling keyboard */
+.letter-keyboard { margin-top:12px; padding:10px; border:1px solid var(--wm-border); border-radius:14px; background:var(--wm-bg); }
+.letter-keyboard[hidden] { display:none; }
+.keyboard-letters { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:6px; }
+.keyboard-actions { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:7px; }
+.keyboard-key { min-height:42px; border:1px solid var(--wm-border); border-radius:9px; background:var(--wm-surface); color:var(--wm-ink); font:600 15px/1 inherit; touch-action:manipulation; }
+.keyboard-key:active { background:var(--wm-accent-soft); transform:scale(.97); }
+.keyboard-enter { background:var(--wm-accent); color:#fff; border-color:var(--wm-accent); }
+.keyboard-backspace { color:var(--wm-accent); }
+@media (max-width:360px) { .keyboard-letters { gap:4px; } .keyboard-key { min-height:38px; font-size:14px; } }

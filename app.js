@@ -35,7 +35,7 @@ if (progress.date !== today()) progress = {date:today(), spelling:false, speakin
 function updateProgress(){const count = ['spelling','speaking','notes'].filter(k => progress[k]).length; $('progressCount').textContent=count; $('progressRing').style.background=`conic-gradient(#d7e8c6 ${count*120}deg,#ffffff36 0deg)`; $('progressText').textContent=count===0?'完成一个练习，开启今天的学习吧':count===3?'太棒了，今天的三项练习都完成啦！':`已经完成 ${count} 项练习，继续保持好节奏`;}
 function complete(type){if (type !== 'spelling' && typeof recordActivity === 'function') recordActivity(); if(progress.date!==today()) progress={date:today(),spelling:false,speaking:false,notes:false}; progress[type]=true; write('wordmoments-progress',progress); updateProgress()}
 let enteredSpelling = false;
-function openView(name){if (name !== 'songs') { const player = $('songPlayer'); if (player && !player.paused) player.pause(); } if (typeof updateExperience === 'function') updateExperience(); updateStudyStats(); const prior = document.querySelector('.view.active')?.id; if (name === 'spelling' && prior !== 'spellingView') { if (enteredSpelling) startLearningRound(); enteredSpelling = true; } if (name === 'review' && prior !== 'reviewView') startReview(); if(recognition){recognition.abort();recognition=null;$('recordButton').classList.remove('recording');$('recordStatus').textContent='点击开始跟读'} document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`${name}View`));document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.open===name));window.scrollTo(0,0)}
+function openView(name){if (typeof updateExperience === 'function') updateExperience(); updateStudyStats(); const prior = document.querySelector('.view.active')?.id; if (name === 'spelling' && prior !== 'spellingView') { if (enteredSpelling) startLearningRound(); enteredSpelling = true; } if (name === 'review' && prior !== 'reviewView') startReview(); if(recognition){recognition.abort();recognition=null;$('recordButton').classList.remove('recording');$('recordStatus').textContent='点击开始跟读'} document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===`${name}View`));document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.open===name)); if (name === 'spelling') { $('spellingInput').focus(); autoSpeakWord(); } window.scrollTo(0,0)}
 document.querySelectorAll('[data-open]').forEach(el=>el.addEventListener('click',()=>openView(el.dataset.open)));
 function speak(text){if(!('speechSynthesis' in window)){alert('当前浏览器不支持语音播放。');return} speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='en-US';utterance.rate=.85;speechSynthesis.speak(utterance)}
 let level = read('wordmoments-level', 'workplace');
@@ -61,12 +61,39 @@ function renderWord() {
   $('wordExample').textContent = '';
   checkedCorrect = false; $('spellingInput').value = ''; $('spellingFeedback').textContent = ''; $('spellingFeedback').classList.remove('error');
   if (typeof refreshFavorite === 'function') refreshFavorite(word);
-  $('checkWord').disabled = $('wordSound').disabled = !word; $('spellingInput').disabled = !word; $('nextWord').disabled = !word && !roundFinished; $('nextWord').textContent = roundFinished ? '开始新一轮 ↗' : '换一个单词 ↗';
+  $('checkWord').disabled = $('wordSound').disabled = !word; $('spellingInput').disabled = !word; $('letterKeyboard').hidden = !word; $('nextWord').disabled = !word && !roundFinished; $('nextWord').textContent = roundFinished ? '开始新一轮 ↗' : '换一个单词 ↗';
+  if (word && document.querySelector('.view.active')?.id === 'spellingView') autoSpeakWord();
 }
+const keyboardLetters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+function renderLetterKeyboard() {
+  const wrap = $('letterKeyboard'), letters = wrap.querySelector('.keyboard-letters');
+  letters.replaceChildren();
+  keyboardLetters.forEach(letter => { const button=document.createElement('button'); button.type='button'; button.className='keyboard-key'; button.dataset.key=letter; button.textContent=letter; letters.append(button); });
+  wrap.querySelectorAll('[data-key]').forEach(button => button.addEventListener('mousedown', e => e.preventDefault()));
+  wrap.querySelectorAll('[data-key]').forEach(button => button.addEventListener('click', () => {
+    const key=button.dataset.key, input=$('spellingInput');
+    if (input.disabled) return;
+    if (key === 'Backspace') input.value=input.value.slice(0,-1);
+    else if (key === 'Enter') handleSpellingEnter();
+    else input.value=(input.value+key).slice(0,80);
+    if (key !== 'Enter') { checkedCorrect=false; input.dispatchEvent(new Event('input',{bubbles:true})); }
+    input.focus();
+  }));
+}
+function speakCurrentWord() { const word=pool[wordIndex]; if (word && !roundFinished) speak(word[0]); }
+function autoSpeakWord() { if (document.querySelector('.view.active')?.id !== 'spellingView' || !pool[wordIndex] || roundFinished) return; window.setTimeout(speakCurrentWord, 80); }
+function handleSpellingEnter() {
+  const input=$('spellingInput');
+  if (checkedCorrect && pool[wordIndex] && input.value.trim().toLowerCase() === pool[wordIndex][0]) $('nextWord').click();
+  else $('checkWord').click();
+}
+renderLetterKeyboard();
+$('wordSound').addEventListener('mousedown', e => { e.preventDefault(); });
+$('wordSound').addEventListener('pointerdown', e => { e.preventDefault(); });
+$('wordSound').onclick = () => { speakCurrentWord(); };
 $('levelSelect').onchange = () => { level = $('levelSelect').value; write('wordmoments-level', level); reviewMode = false; favoritesMode = false; $('sceneSelect').value = 'all'; updatePool(); };
 $('sceneSelect').onchange = updatePool;
 $('reviewToggle').onclick = () => { reviewMode = !reviewMode; favoritesMode = false; updatePool(); };
-$('wordSound').onclick = () => { if (pool[wordIndex]) speak(pool[wordIndex][0]); };
 $('checkWord').onclick = () => {
   const word = pool[wordIndex]; if (!word) return;
   const value = $('spellingInput').value.trim().toLowerCase();
@@ -86,8 +113,7 @@ $('spellingInput').addEventListener('input', () => { checkedCorrect = false; });
 $('spellingInput').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
   e.preventDefault();
-  if (checkedCorrect && pool[wordIndex] && $('spellingInput').value.trim().toLowerCase() === pool[wordIndex][0]) $('nextWord').click();
-  else $('checkWord').click();
+  handleSpellingEnter();
 });
 let lastNextClick = 0;
 $('nextWord').onclick = event => { if (event.detail > 0) { const now = Date.now(); if (now - lastNextClick < 350) return; lastNextClick = now; } if (roundFinished) { startLearningRound(); return; } if (!pool.length) return; if (wordIndex + 1 >= pool.length) roundFinished = true; else wordIndex++; learningRecorded = false; updateLastWord(); sessionSave(); renderWord(); };
