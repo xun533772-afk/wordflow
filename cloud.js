@@ -9,7 +9,7 @@
   const message = text => { $('accountMessage').textContent=text; };
   function status(text, badge='') {
     $('cloudStatus').textContent=text;
-    $('accountOpen').textContent=badge || (wmActiveUser ? '我的' : '账号');
+    $('accountOpen').textContent=badge || (wmActiveUser ? '我的' : '登录');
     $('accountOpen').title=text;
     $('accountOpen').setAttribute('aria-label','账号与同步，'+text);
   }
@@ -243,11 +243,16 @@
     sessionStorage.removeItem(wmMappedKey('wordmoments-learning-round',owner));message('该账号已注销。');
   });
   if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.url)||!/^sb_publishable_[\w-]+$/.test(config.publishableKey)||!window.supabase){
-    status('游客模式 · 云端尚未配置，学习记录保存在此浏览器。');
+    const issues=[];
+    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.url))issues.push('项目地址无效或缺失');
+    if(!/^sb_publishable_[\w-]+$/.test(config.publishableKey))issues.push('公开密钥无效或缺失');
+    if(!window.supabase)issues.push('登录组件 supabase.js 加载失败');
+    status('暂时无法登录 · '+issues.join('，')+'。请检查发布的文件并刷新页面。');
     for(const el of $('accountGuest').querySelectorAll('input,button'))el.disabled=true;
     return;
   }
   try{
+    status('可使用邮箱登录或注册，游客记录保存在此设备。');
     client=window.supabase.createClient(config.url,config.publishableKey,{
       auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'},
       global:{fetch:async(input,init={})=>{

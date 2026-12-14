@@ -1,2 +1,1 @@
-// 只填写项目地址和 sb_publishable_ 开头的公开密钥。
-window.WORDFLOW_CONFIG = { url: '', publishableKey: '' };
+window.WORDFLOW_CONFIG = {"url": "https://dougokatjsohtepyzgdu.supabase.co", "publishableKey": "sb_publishable_dbK9x6S1MpfrCXz6I6v8Cg_6eyltz8x"};
