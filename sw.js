@@ -1,6 +1,6 @@
 'use strict';
 // Bump together with the wordflow-version meta tag for every release.
-const VERSION = '2.0.2';
+const VERSION = '2.0.5';
 const SCOPE = self.registration.scope;
 const CACHE = `cijian-v${VERSION}-${SCOPE}`;
 const ASSETS = ['index.html','style.css','app.js','updates.js','cloud-storage.js','cloud-config.js','supabase.js','cloud.js','phonetics.js','experience.js','vocabulary.js','exam-vocabulary.js','vocabulary-sources.html','imported-phrases.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];

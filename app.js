@@ -56,6 +56,7 @@ $('levelSelect').value = level;
 function keyFor(word) { return `${level}:${word[0]}`; }
 function updatePool() { $('sceneSelect').hidden = $('sceneLabel').hidden = level !== 'workplace'; startLearningRound(); }
 function renderWord() {
+  resetSpellingKeyboard();
   const list = VOCABULARY[level];
   $('libraryCount').textContent = `当前词库 ${list.length} 词 · 内容持续扩充中`;
   $('reviewToggle').textContent = `${reviewMode ? '返回全部单词' : '错词复习'} · ${Object.keys(wrongWords).filter(k => k.startsWith(level + ':')).length}`;
@@ -76,29 +77,131 @@ function renderWord() {
 const touchKeyboardOnly = window.matchMedia('(pointer: coarse)').matches;
 $('spellingInput').readOnly = touchKeyboardOnly;
 if (!touchKeyboardOnly) $('spellingInput').removeAttribute('inputmode');
-const keyboardLetters = 'abcdefghijklmnopqrstuvwxyz'.split('');
-function renderLetterKeyboard() {
-  const wrap = $('letterKeyboard'), letters = wrap.querySelector('.keyboard-letters');
-  letters.replaceChildren();
-  keyboardLetters.forEach(letter => { const button=document.createElement('button'); button.type='button'; button.className='keyboard-key'; button.dataset.key=letter; button.textContent=letter; letters.append(button); });
-  wrap.querySelectorAll('[data-key]').forEach(button => button.addEventListener('mousedown', e => e.preventDefault()));
-  wrap.querySelectorAll('[data-key]').forEach(button => button.addEventListener('click', () => {
-    const key=button.dataset.key, input=$('spellingInput');
-    if (input.disabled) return;
-    if (key === 'Backspace') input.value=input.value.slice(0,-1);
-    else if (key === 'Enter') handleSpellingEnter();
-    else input.value=(input.value+key).slice(0,80);
-    if (key !== 'Enter') { checkedCorrect=false; input.dispatchEvent(new Event('input',{bubbles:true})); }
-  }));
+function createSpellingKeyboard() {
+  const wrap = $('letterKeyboard'), input = $('spellingInput');
+  const layouts = {
+    ABC: ['qwertyuiop','asdfghjkl','zxcvbnm'],
+    '123': ['1234567890',`-/:;()$&@"`, `.,?!'`],
+    '#+=': ['[]{}#%^*+=', `_\\|~<>€£¥•`, `.,?!'`]
+  };
+  const icons = {
+    Shift:'<path d="M12 3 2 13h5v8h10v-8h5z"/>',
+    Locked:'<path d="M12 2 2 12h5v5h10v-5h5zM7 21h10"/>',
+    Backspace:'<path d="M9 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9L2 12Z"/><path d="m11 9 6 6m0-6-6 6"/>'
+  };
+  let layout='ABC', shift=0, lastShift=0, held=null, delay, repeat;
+  function keyButton(key, label=key, kind='') {
+    const el=document.createElement('button');
+    el.type='button'; el.className='keyboard-key '+kind; el.dataset.key=key;
+    if (label==='Shift'||label==='Backspace'||label==='Locked') {
+      el.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[label]}</svg>`;
+      el.setAttribute('aria-label',label==='Backspace'?'删除':label==='Locked'?'取消大写锁定':'切换大小写');
+      if(key==='Shift')el.setAttribute('aria-pressed',String(shift>0));
+    } else el.textContent=label;
+    if(key==='Enter'||key===' ')el.setAttribute('aria-label',key==='Enter'?'回车':'空格');
+    return el;
+  }
+  function draw() {
+    const focusKey=wrap.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    wrap.replaceChildren();wrap.dataset.layout=layout;
+    layouts[layout].forEach((keys,i)=>{
+      const row=document.createElement('div');row.className='keyboard-row';
+      if(i===2){
+        const mode=layout==='123'?'#+=':'123';
+        row.append(layout==='ABC'?keyButton('Shift',shift===2?'Locked':'Shift','modifier shift'):keyButton(mode,mode,'modifier'));
+      }
+      for(const key of keys)row.append(keyButton(key,shift?key.toUpperCase():key,'character'));
+      if(i===2)row.append(keyButton('Backspace','Backspace','modifier delete'));
+      wrap.append(row);
+    });
+    const bottom=document.createElement('div');bottom.className='keyboard-row keyboard-bottom';
+    const mode=layout==='ABC'?'123':'ABC';
+    bottom.append(keyButton(mode,mode,'modifier'),keyButton(' ','space','space'),keyButton('Enter','return','modifier return'));
+    wrap.append(bottom);
+    if(focusKey)Array.from(wrap.querySelectorAll('button')).find(el=>el.dataset.key===focusKey)?.focus({preventScroll:true});
+  }
+  function edit(key){
+    const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+    const deleting=key==='Backspace';
+    if(deleting && !end)return;
+    if(!deleting && input.value.length-(end-start)>=80)return;
+    input.setRangeText(deleting?'':shift?key.toUpperCase():key, deleting && start===end?start-1:start,end,'end');
+    input.scrollLeft=input.scrollWidth;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function stopHold(){
+    clearTimeout(delay);clearInterval(repeat);
+    if(held)held.classList.remove('pressed');
+    held=null;
+  }
+  wrap.addEventListener('mousedown',e=>e.preventDefault());
+  wrap.addEventListener('contextmenu',e=>e.preventDefault());
+  wrap.addEventListener('pointerdown',e=>{
+    const el=e.target.closest('button');
+    if(!el || !e.isPrimary || e.button!==0 || input.disabled)return;
+    stopHold();held=el;el.classList.add('pressed');
+    if(el.dataset.key==='Backspace'){
+      el.setPointerCapture(e.pointerId);
+      delay=setTimeout(()=>{
+        el.dataset.repeated='true';edit('Backspace');
+        repeat=setInterval(()=>edit('Backspace'),85);
+      },420);
+      delete el.dataset.repeated;
+    }
+  });
+  for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,stopHold);
+  document.addEventListener('visibilitychange',stopHold);
+  wrap.addEventListener('click',e=>{
+    const el=e.target.closest('button');if(!el || input.disabled)return;
+    const key=el.dataset.key;
+    if(el.dataset.repeated){delete el.dataset.repeated;if(e.detail)return;}
+    if(key==='Shift'){
+      const now=Date.now();shift=shift===1&&now-lastShift<380?2:shift?0:1;
+      lastShift=now;draw();return;
+    }
+    lastShift=0;
+    if(Object.hasOwn(layouts,key)){layout=key;shift=0;draw();return;}
+    if(key==='Enter'){handleSpellingEnter();return;}
+    edit(key);
+    if((shift===1 && key!=='Backspace') || (layout!=='ABC' && (key===' ' || key==="'"))){
+      shift=0;layout='ABC';draw();
+    }
+  });
+  draw();
+  return ()=>{stopHold();lastShift=0;if(shift||layout!=='ABC'){shift=0;layout='ABC';draw();}};
 }
 function speakCurrentWord() { const word=pool[wordIndex]; if (word && !roundFinished) speak(word[0]); }
-function autoSpeakWord() { if (document.querySelector('.view.active')?.id !== 'spellingView' || !pool[wordIndex] || roundFinished) return; window.setTimeout(speakCurrentWord, 80); }
+function fitSpellingKeyboard() {
+  if (!$('spellingView').classList.contains('active') || $('letterKeyboard').hidden || !matchMedia('(max-width:560px), (orientation:landscape) and (max-height:540px) and (pointer:coarse)').matches) return;
+  const nav=document.querySelector('.bottom-nav').getBoundingClientRect();
+  const bottom=nav.height && nav.width>nav.height ? nav.top : innerHeight;
+  const offset=$('letterKeyboard').getBoundingClientRect().bottom + 8 - bottom;
+  if(offset>0)window.scrollBy(0,Math.ceil(offset));
+}
+// Reposition only after the layout has settled. Keep the round and answer intact.
+let rotationTimer;
+window.addEventListener('resize',()=>{
+  clearTimeout(rotationTimer);
+  rotationTimer=setTimeout(()=>{
+    if(document.querySelector('dialog[open], .view.active details[open]'))return;
+    fitSpellingKeyboard();
+  },160);
+});
+function autoSpeakWord() {
+  if (!$('spellingView').classList.contains('active') || !pool[wordIndex] || roundFinished) return;
+  requestAnimationFrame(fitSpellingKeyboard);
+  window.setTimeout(()=>{
+    if (!$('spellingView').classList.contains('active'))return;
+    speakCurrentWord();
+    fitSpellingKeyboard();
+  },80);
+}
 function handleSpellingEnter() {
   const input=$('spellingInput');
-  if (checkedCorrect && pool[wordIndex] && input.value.trim().toLowerCase() === pool[wordIndex][0]) $('nextWord').click();
+  if (checkedCorrect && pool[wordIndex] && input.value.trim().toLowerCase() === pool[wordIndex][0].toLowerCase()) $('nextWord').click();
   else checkSpelling();
 }
-renderLetterKeyboard();
+const resetSpellingKeyboard=createSpellingKeyboard();
 $('wordSound').addEventListener('mousedown', e => { e.preventDefault(); });
 $('wordSound').addEventListener('pointerdown', e => { e.preventDefault(); });
 $('wordSound').onclick = () => { speakCurrentWord(); };
@@ -110,7 +213,7 @@ function checkSpelling() {
   const value = $('spellingInput').value.trim().toLowerCase();
   checkedCorrect = false;
   if (!value) { $('spellingFeedback').textContent = '先输入你的答案吧。'; $('spellingFeedback').classList.add('error'); return; }
-  const correct = value === word[0];
+  const correct = value === word[0].toLowerCase();
   checkedCorrect = correct;
   $('spellingFeedback').textContent = correct ? '拼写正确！再按回车进入下一个单词 ✨' : `再试试看，正确拼写是 ${word[0]}`;
   $('spellingFeedback').classList.toggle('error', !correct);
