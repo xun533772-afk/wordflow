@@ -1,9 +1,9 @@
 'use strict';
 // Bump together with the wordflow-version meta tag for every release.
-const VERSION = '2.0.5';
+const VERSION = '2.1.0';
 const SCOPE = self.registration.scope;
 const CACHE = `cijian-v${VERSION}-${SCOPE}`;
-const ASSETS = ['index.html','style.css','app.js','updates.js','cloud-storage.js','cloud-config.js','supabase.js','cloud.js','phonetics.js','experience.js','vocabulary.js','exam-vocabulary.js','vocabulary-sources.html','imported-phrases.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const ASSETS = ['index.html','style.css','moments.js','study.js','speech.js','moments.css','app.js','updates.js','cloud-storage.js','cloud-config.js','supabase.js','cloud.js','diagnostics.js','ipa.js','phonetics.js','experience.js','vocabulary.js','exam-vocabulary.js','vocabulary-sources.html','imported-phrases.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const urls = new Set(ASSETS.map(file => new URL(file,SCOPE).href));
 const home = new URL('index.html', SCOPE).href;
 async function installRelease(){
@@ -28,6 +28,7 @@ self.addEventListener('fetch',e=>{
   const request=e.request;
   if(request.method!=='GET')return;
   const url=new URL(request.url);
+  url.hash='';
   const key=url.href===SCOPE?home:url.href;
   if(!urls.has(key))return;
   e.respondWith((async()=>{

@@ -46,7 +46,7 @@ function extractAccentPhonetics(html) {
 }
 
 // The two sources run concurrently and are bounded even when a mobile connection stalls.
-const PHONETIC_TIMEOUT_MS = 8000;
+const PHONETIC_TIMEOUT_MS = 4000;
 function dictionaryAccentData(data) {
   const result = {};
   if (!Array.isArray(data)) return result;
@@ -89,6 +89,9 @@ function renderWordPhonetic(word, accent, targetId = 'wordIpa') {
   const target = document.getElementById(targetId), retry = document.getElementById('retryPhonetic'); if (!target) return;
   const clean = phoneticClean(word), label = accent === 'en-GB' ? '英式' : '美式', sequence = ++phoneticRenderSequence;
   if (retry) retry.hidden = true;
+  const offline=Object.hasOwn(offlineIPA,clean)?offlineIPA[clean][accent==='en-GB'?1:0]:null;
+  if(offline){target.textContent=label+' '+offline;return;}
+  if(clean&&!navigator.onLine&&!phoneticCache[clean]?.[accent]){target.textContent=label+'音标暂未缓存';return;}
   target.textContent = clean ? `${label}音标加载中…` : '';
   if (!clean) return;
   fetchWordPhonetics(clean).then(({data,status}) => {
@@ -99,4 +102,21 @@ function renderWordPhonetic(word, accent, targetId = 'wordIpa') {
       if (retry) { retry.hidden = false; retry.onclick = () => renderWordPhonetic(clean,accent,targetId); }
     } else target.textContent = `${label}音标暂无可靠标注`;
   });
+}
+// Cache a short dictionary example or English gloss only when the local entry has no example.
+async function showWordDetails(word){
+ const el=$('wordExample'),key=phoneticClean(word[0]);el.dataset.word=key;
+ el.textContent=word[2]?`例句：${word[2]}`:word[1];if(word[2]||!key)return;
+ const cacheKey='wordmoments-gloss-v1',cache=phoneticRead(cacheKey,{});
+ if(typeof cache?.[key]==='string'){el.textContent=cache[key];return;}
+ if(!navigator.onLine)return;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);
+ try{
+  const result=await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(key)}`,{signal:controller.signal});if(!result.ok)return;
+  const entries=await result.json(),definitions=entries.flatMap(x=>x.meanings.flatMap(m=>m.definitions));
+  const example=definitions.find(d=>d.example)?.example,gloss=definitions[0]?.definition;
+  const detail=example?`例句：${example}`:gloss?`英释：${gloss}`:'';if(!detail)return;
+  const recent=Object.entries(phoneticRead(cacheKey,{})).slice(-299);
+  phoneticWrite(cacheKey,{...Object.fromEntries(recent),[key]:detail});if(el.dataset.word===key)el.textContent=detail;
+ }catch{}finally{clearTimeout(timer)}
 }

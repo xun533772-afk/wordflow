@@ -17,10 +17,11 @@
   $('accountOpen').onclick=showAccount;
   $('accountClose').onclick=()=>dialog.close();
   dialog.onclose=()=>{ $('accountPassword').value=$('newPassword').value='';message(''); };
-  function refreshData(switching=false) {
+  function refreshData(switching=false,restoreView=false) {
     if (switching) {
+      window.endPractice?.();window.resetNoteEditor?.();
       if($('settingsDialog').open)$('settingsDialog').close();
-      openView('home');
+      if(!restoreView)openView('home');
       $('noteInput').value=read('wordmoments-draft','');
       $('noteInput').dispatchEvent(new Event('input'));
       $('reviewWord').textContent=$('reviewMeaning').textContent='';
@@ -37,9 +38,9 @@
     activity=read(ACTIVITY_KEY,{});
     preferences=read(PREF_KEY,{theme:'system',focus:false});
     pronunciationAccent=read('wordmoments-accent','en-US');
-    updateAccentControls(); applyPreferences(); renderNotes(); updateProgress(); updateStudyStats(); updateExperience();
+    updateAccentControls(); applyPreferences(); renderNotes(); updateProgress(); updateStudyStats(); updateExperience(); renderMe();renderDaily();
     const next=read('wordmoments-level','workplace');
-    if(switching || next!==level) {
+    if(switching || (next!==level && !($('spellingView').classList.contains('active') && $('spellingInput').value))) {
       level=Object.hasOwn(VOCABULARY,next)?next:'workplace';
       $('levelSelect').value=level; $('sceneSelect').value='all';
       lastLearningWord=read('wordmoments-last-learning','');
@@ -48,7 +49,7 @@
       refreshFavorite(roundFinished?null:pool[wordIndex]);
       renderWordPhonetic(roundFinished?'':pool[wordIndex]?.[0]||'',pronunciationAccent);
     }
-    if(switching || !$('reviewView').classList.contains('active') || !studyRecords[reviewQueue[reviewPosition]])startReview();
+    if(switching || !$('reviewView').classList.contains('active') || !studyRecords[reviewQueue[reviewPosition]] || ($('reviewModeSelect').value==='due'&&studyRecords[reviewQueue[reviewPosition]]?.nextReviewAt>Date.now()))startReview();
     $('installCard').hidden=!!(matchMedia('(display-mode: standalone)').matches||navigator.standalone||read('wordmoments-hide-install',false));
     if(switching || !dialog.open || !settingsEdited)fillSettings();
   }
@@ -128,10 +129,11 @@
         if(rev!==revision){queued=true;return;}
         check(remote.data);
         const current=check(wmReadSnapshot());
-        if(remote.revision<rev || (meta.dirty && canonical(current)!==canonical(remote.data))){
-          conflictUI(remote);return;
-        }
-        if(meta.dirty)wmSetMeta({...meta,revision:remote.revision,dirty:false});
+        if(remote.revision<rev){conflictUI(remote);return;}
+        if(meta.dirty && canonical(current)!==canonical(remote.data)){
+          const merged={...current,...buildMerged(remote.data)};
+          applyLocal(merged,remote.revision,canonical(merged)!==canonical(remote.data));
+        } else if(meta.dirty)wmSetMeta({...meta,revision:remote.revision,dirty:false});
         else applyLocal(remote.data,remote.revision);
       }
       ready=true;
@@ -181,7 +183,7 @@
       $('accountIdentity').textContent=session?.user.email||'';
       $('accountTitle').textContent=id?'个人中心':'账号与同步';
       $('accountPassword').value=$('accountEmail').value=$('newPassword').value='';
-      message('');refreshData(true);
+      message('');refreshData(true,event==='INITIAL_SESSION'&&!!id);
       if(!id){sessionStorage.removeItem(recoveryKey);status('游客模式 · 数据保存在此设备');}
       else schedule(0);
     }
@@ -223,7 +225,7 @@
   action('saveDailyGoal',async()=>{
     const goal=$('dailyGoal').valueAsNumber;
     if(!Number.isInteger(goal)||goal<1||goal>500)return message('请输入 1 到 500 之间的整数。');
-    if(write('wordmoments-daily-goal',goal)&&write('wordmoments-profile',$('profileName').value.trim())){settingsEdited=false;updateStudyStats();message('已保存到本机。');}
+    if(write('wordmoments-daily-goal',goal)&&write('wordmoments-profile',$('profileName').value.trim())){settingsEdited=false;updateStudyStats();updateProgress();renderMe();message('已保存到本机。');}
   });
   action('migrateGuest',()=>migrate(true));
   action('syncNow',()=>conflict?message('请先处理下方的同步冲突。'):sync());
@@ -252,7 +254,7 @@
     return;
   }
   try{
-    status('可使用邮箱登录或注册，游客记录保存在此设备。');
+    status('游客模式 · 登录后可跨设备同步');
     client=window.supabase.createClient(config.url,config.publishableKey,{
       auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'},
       global:{fetch:async(input,init={})=>{
@@ -262,6 +264,8 @@
         finally{clearTimeout(handle);init.signal?.removeEventListener('abort',abort);}
       }}
     });
+    window.loadDailyWord=async day=>{const {data,error}=await client.from('wm21_word_of_the_day').select('word,meaning').eq('day',day).maybeSingle();if(!error&&data?.word&&data.meaning)return [data.word,data.meaning];};
+    window.refreshDaily?.();
     client.auth.onAuthStateChange((event,session)=>{identity(event,session);});
     if(/error_description=/.test(location.hash)){pendingRecovery=false;showAccount();message('邮件链接已过期或无效，请重新申请。');}
   }catch{status('账号服务未能启动，请检查浏览器存储与配置。');return;}
